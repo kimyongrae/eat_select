@@ -143,16 +143,31 @@ const MENU_DESC = {
 const menuDescHtml = item => { const d = MENU_DESC[item.menu]; return d ? `<aside class="menu-desc"><p><b>특징</b><span>${esc(d[0])}</span></p><p><b>이런 날</b><span>${esc(d[1])}</span></p></aside>` : ''; };
 
 let selected = 'all'; let pickedMenu = null; let currentMenu = menuPool.find(item => item.menu === '양념치킨'); let currentCoords = { lat:37.4979, lng:127.0276 };
-let history = JSON.parse(localStorage.getItem('eatSelectHistory') || '[]').map(item => typeof item === 'string' ? { menu:item, location:'이전 추천' } : item);
+let history = loadJson('eatSelectHistory', [])
+  .map(item => typeof item === 'string' ? { menu:item, location:'이전 추천' } : item)
+  .filter(item => typeof item?.menu === 'string' && typeof item.location === 'string')
+  .slice(0, 12);
 let map; let currentMarker; let restaurantMarkers = []; let kakaoPlaces; let kakaoGeocoder; let searchRequestId = 0; let activeInfoWindow = null; let featuredPlace = null;
-const $ = selector => document.querySelector(selector); const locationText = () => $('#locationInput').value.trim() || '강남역';
+const $ = selector => document.querySelector(selector);
+let activeLocation = '강남역';
+let locationVersion = 0;
+const locationText = () => activeLocation;
 
 function categoryMenus() { return selected === 'all' ? menuPool : menuPool.filter(item => item.category === selected); }
-function renderCategories() { $('#categoryGrid').innerHTML = categories.map(category => `<button class="category ${category.id === selected ? 'active' : ''}" data-category="${category.id}"><span class="emoji">${category.emoji}</span><span>${category.name}</span></button>`).join(''); }
-function renderMenuChips() { const list = selected === 'all' ? categories.filter(category => category.id !== 'all').map(category => menuPool.find(item => item.category === category.id)).filter(Boolean) : categoryMenus(); $('#menuChips').innerHTML = list.map(item => `<button class="menu-chip ${pickedMenu?.menu === item.menu ? 'active' : ''}" data-menu="${item.menu}">${item.emoji} ${item.menu}</button>`).join(''); }
+function renderCategories() { $('#categoryGrid').innerHTML = categories.map(category => `<button class="category ${category.id === selected ? 'active' : ''}" aria-pressed="${category.id === selected}" data-category="${category.id}"><span class="emoji">${category.emoji}</span><span>${category.name}</span></button>`).join(''); }
+function renderMenuChips() { $('#menuChoice').textContent = pickedMenu?.menu || '선택 사항'; const list = selected === 'all' ? categories.filter(category => category.id !== 'all').map(category => menuPool.find(item => item.category === category.id)).filter(Boolean) : categoryMenus(); $('#menuChips').innerHTML = list.map(item => `<button class="menu-chip ${pickedMenu?.menu === item.menu ? 'active' : ''}" aria-pressed="${pickedMenu?.menu === item.menu}" data-menu="${item.menu}">${item.emoji} ${item.menu}</button>`).join(''); }
 function searchLinks(query) { const place = encodeURIComponent(`${locationText()} ${query}`); return `<a target="_blank" rel="noopener" href="https://map.kakao.com/?q=${place}">카카오맵</a>`; }
-function renderRestaurant(item, animate = false) { const card = $('#restaurantCard'); if (animate) card.animate([{ opacity:.2, transform:'scale(.98)' }, { opacity:1, transform:'scale(1)' }], { duration:420, easing:'ease-out' }); const colors = { korean:'linear-gradient(135deg,#5a3b31,#b07855)', japanese:'linear-gradient(135deg,#29483d,#7a9a6d)', chinese:'linear-gradient(135deg,#7b3f37,#c88961)', western:'linear-gradient(135deg,#604d2e,#c09a62)', chicken:'linear-gradient(135deg,#4e4330,#b38b4c)', cafe:'linear-gradient(135deg,#5c4054,#b8879b)', meat:'linear-gradient(135deg,#4b302b,#a66e58)', snack:'linear-gradient(135deg,#7a3b3b,#d1785a)', asian:'linear-gradient(135deg,#2f5a4a,#6fae8c)', seafood:'linear-gradient(135deg,#27495e,#6aa0b8)', night:'linear-gradient(135deg,#3a3550,#8a79b3)' }; card.style.background = colors[item.category]; const desc = menuDescHtml(item); card.innerHTML = `<div class="card-content ${desc ? '' : 'solo'}"><div class="card-main"><span class="tag">${item.label}</span><div class="card-title"><div class="food-emoji" aria-hidden="true">${item.emoji}</div><div class="card-title-text"><h3>${esc(item.menu)}</h3><div class="meta"><span>${item.type}</span><span>·</span><span>${esc(locationText())} 주변</span></div></div></div><div class="place-highlight" id="featuredPlace">📍 <span>가까운 ${esc(item.menu)} 매장을 찾고 있어요…</span></div><div class="card-bottom"><div class="map-links">${searchLinks(item.menu)}</div></div></div>${desc}</div>`; }
-function renderHistory() { $('#historyList').innerHTML = history.length ? history.map((item,index) => `<div class="history-row"><span>${index + 1}</span><strong>${item.menu}</strong><span>${item.location}</span></div>`).join('') : '<div class="history-empty">아직 뽑은 메뉴가 없어요.<br>오늘의 메뉴를 하나 뽑아보세요!</div>'; }
+function renderRestaurant(item, animate = false) {
+  const card = $('#restaurantCard');
+  card.innerHTML = `<div class="card-main"><div class="tag">${esc(item.type)}</div>
+    <div class="card-title"><span class="food-emoji" aria-hidden="true">${item.emoji}</span><h3>${esc(item.menu)}</h3></div>
+    <div class="meta">${esc(locationText())} 주변</div><p id="featuredPlace">주변 매장을 찾고 있어요…</p>
+    <div class="map-links">${searchLinks(item.menu)}</div></div>${menuDescHtml(item)}`;
+  if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    card.animate([{opacity:.6}, {opacity:1}], {duration:220});
+  }
+}
+function renderHistory() { $('#historyList').innerHTML = history.length ? history.map((item,index) => `<div class="history-row"><span>${index + 1}</span><strong>${esc(item.menu)}</strong><span>${esc(item.location)}</span></div>`).join('') : '<div class="history-empty">아직 뽑은 메뉴가 없어요.<br>오늘의 메뉴를 하나 뽑아보세요!</div>'; }
 function setStatus(message) { $('#locationStatus').textContent = message; }
 
 /* ===== 위치 선택 UI: 인기 지역 · 최근 위치 · 마지막 위치 기억 ===== */
@@ -170,10 +185,15 @@ const POPULAR_AREAS = [
 const AREA_COLLAPSED_COUNT = 12; let areaExpanded = false;
 let areaList = [];
 const esc = text => String(text).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
-function loadJson(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } }
+function loadJson(key, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(fallback) && !Array.isArray(value) ? fallback : value ?? fallback;
+  } catch { return fallback; }
+}
 function saveJson(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
 function validArea(area) { return area && area.label && Number.isFinite(area.lat) && Number.isFinite(area.lng); }
-function restoreSavedLocation() { if (new URLSearchParams(location.search).get('location')) return; const saved = loadJson(SAVED_KEY, null); if (validArea(saved)) { $('#locationInput').value = saved.label; currentCoords = { lat:saved.lat, lng:saved.lng }; } }
+function restoreSavedLocation() { if (new URLSearchParams(location.search).get('location')) return; const saved = loadJson(SAVED_KEY, null); if (validArea(saved)) { activeLocation = saved.label; $('#locationInput').value = saved.label; currentCoords = { lat:saved.lat, lng:saved.lng }; } }
 function rememberLocation(lat, lng, label) { saveJson(SAVED_KEY, { lat, lng, label }); if (!POPULAR_AREAS.some(area => area.label === label)) { const recents = loadJson(RECENT_KEY, []).filter(area => validArea(area) && area.label !== label); recents.unshift({ label, lat, lng }); saveJson(RECENT_KEY, recents.slice(0, 5)); } renderAreaChips(); }
 function renderAreaChips() {
   const current = locationText(); const popularLabels = new Set(POPULAR_AREAS.map(area => area.label));
@@ -188,10 +208,15 @@ function renderAreaChips() {
 function pickArea(area) { $('#locationInput').value = area.label; setCenter(area.lat, area.lng, area.label); rememberLocation(area.lat, area.lng, area.label); renderAreaChips(); toast(`${area.label}(으)로 바꿨어요.`); }
 function setLocationManually(lat, lng) { setCenter(lat, lng); setAddressFromCoordinates(lat, lng, { remember:true }); toast('선택한 위치로 바꿨어요.'); }
 
-function selectMenu(item, shouldDraw = false) { pickedMenu = item; currentMenu = item; renderMenuChips(); renderRestaurant(item); searchPlaces(); if (shouldDraw) draw(); }
-function draw(scroll = true) { const pool = pickedMenu ? [pickedMenu] : categoryMenus(); currentMenu = pool[Math.floor(Math.random() * pool.length)]; renderRestaurant(currentMenu, true); history.unshift({ menu:currentMenu.menu, location:locationText() }); history = history.filter((item,index,array) => index === array.findIndex(other => other.menu === item.menu && other.location === item.location)).slice(0,12); localStorage.setItem('eatSelectHistory', JSON.stringify(history)); $('#historyCount').textContent = history.length; searchPlaces(); if (scroll) $('#resultSection').scrollIntoView({ behavior:'smooth', block:'start' }); }
+function draw(scroll = true) { const pool = pickedMenu ? [pickedMenu] : categoryMenus(); currentMenu = pool[Math.floor(Math.random() * pool.length)]; renderRestaurant(currentMenu, true); history.unshift({ menu:currentMenu.menu, location:locationText() }); history = history.filter((item,index,array) => index === array.findIndex(other => other.menu === item.menu && other.location === item.location)).slice(0,12); saveJson('eatSelectHistory', history); $('#historyCount').textContent = history.length; searchPlaces(); if (scroll) $('#resultSection').scrollIntoView({ behavior:'smooth', block:'start' }); }
 function clearRestaurantMarkers() { if (activeInfoWindow) activeInfoWindow.close(); activeInfoWindow = null; restaurantMarkers.forEach(entry => entry.marker.setMap(null)); restaurantMarkers = []; }
-function renderFallbackNearby() { featuredPlace = null; clearRestaurantMarkers(); const items = pickedMenu ? [pickedMenu] : categoryMenus().slice(0,4); $('#nearbyCount').textContent = ''; $('#nearbyLocationLabel').textContent = `${locationText()} 주변 · ${currentMenu.menu} 추천`; const featured = $('#featuredPlace'); if (featured) featured.innerHTML = `🔎 <span>카카오맵에서 <strong>${currentMenu.menu}</strong> 매장을 다시 검색해보세요.</span>`; $('#nearbyList').innerHTML = items.map(item => `<article class="nearby-item"><h3>${item.emoji} ${item.menu}</h3><div class="nearby-meta"><span>${item.type}</span><span class="nearby-rating">카카오 검색</span></div><a target="_blank" rel="noopener" href="https://map.kakao.com/?q=${encodeURIComponent(`${locationText()} ${item.menu}`)}">상세 검색 →</a></article>`).join(''); }
+function renderFallbackNearby(message = '주변에서 이 메뉴를 파는 매장을 찾지 못했어요.') {
+  featuredPlace = null;
+  clearRestaurantMarkers();
+  $('#nearbyLocationLabel').textContent = locationText() + ' · ' + currentMenu.menu;
+  $('#featuredPlace').textContent = message;
+  $('#nearbyList').innerHTML = '<div class="empty-state"><p>' + esc(message) + '</p>' + searchLinks(currentMenu.menu) + '</div>';
+}
 let nearbyPlaces = [];
 /* 평점 제공자: 카카오 로컬 API는 평점을 주지 않아요. 아래에 (place) => ({ rating, count }) 형태의 async 함수를 넣으면 자동으로 평점순 정렬돼요. */
 const RATING_PROVIDER = null;
@@ -199,10 +224,24 @@ const detailUrl = place => String(place?.place_url || '').replace(/^http:\/\//, 
 const ratingText = place => place.rating ? `<span class="nearby-rating">★ ${place.rating.toFixed(1)}${place.ratingCount ? ` (${place.ratingCount})` : ''}</span>` : '';
 const sortByRating = list => list.some(place => place.rating) ? [...list].sort((a,b) => (b.rating || 0) - (a.rating || 0) || (Number(a.distance) || 0) - (Number(b.distance) || 0)) : list;
 async function enrichRatings(places, requestId) { if (!RATING_PROVIDER) return; await Promise.all(places.map(async place => { try { const result = await RATING_PROVIDER(place); if (result?.rating) { place.rating = Number(result.rating); place.ratingCount = result.count; } } catch {} })); if (requestId !== searchRequestId || !places.some(place => place.rating)) return; renderNearby(places); }
-function renderNearby(results) { if (!results?.length) return renderFallbackNearby(); const visible = sortByRating(results).slice(0,10); nearbyPlaces = visible; featuredPlace = visible[0]; $('#nearbyCount').textContent = ''; $('#nearbyLocationLabel').textContent = `${locationText()} 주변 · ${currentMenu.menu} 검색 결과${visible.some(place => place.rating) ? ' · 평점순' : ''}`; const top = visible[0]; const featured = $('#featuredPlace'); if (featured) featured.innerHTML = `📍 <span>${top.rating ? '평점 추천' : '가까운 추천'}: <strong>${esc(top.place_name)}</strong>${top.rating ? ` · ★ ${top.rating.toFixed(1)}` : top.distance ? ` · ${top.distance}m` : ''}</span>`; $('#nearbyList').innerHTML = visible.map((place,index) => `<article class="nearby-item" data-place-index="${index}"><div class="nearby-head"><h3><span class="result-number">${index + 1}</span>${esc(place.place_name)}</h3>${ratingText(place)}</div><div class="nearby-meta"><span>${esc(place.category_name.split(' > ').at(-1) || '음식점')} · ${place.distance ? `${place.distance}m` : '거리 확인'}</span><a class="detail-btn" target="_blank" rel="noopener" href="${detailUrl(place)}" aria-label="${esc(place.place_name)} 카카오맵 상세 보기">상세 보기 ›</a></div></article>`).join(''); updateKakaoMarkers(visible); }
+function renderNearby(results) { if (!results?.length) return renderFallbackNearby(); const visible = sortByRating(results).slice(0,10); nearbyPlaces = visible; featuredPlace = visible[0]; $('#nearbyCount').textContent = ''; $('#nearbyLocationLabel').textContent = `${locationText()} 주변 · ${currentMenu.menu} 검색 결과${visible.some(place => place.rating) ? ' · 평점순' : ''}`; const top = visible[0]; const featured = $('#featuredPlace'); if (featured) featured.innerHTML = `📍 <span>${top.rating ? '평점 추천' : '가까운 추천'}: <strong>${esc(top.place_name)}</strong>${top.rating ? ` · ★ ${top.rating.toFixed(1)}` : top.distance ? ` · ${top.distance}m` : ''}</span>`; $('#nearbyList').innerHTML = visible.map((place,index) => `<article class="nearby-item" data-place-index="${index}"><div class="nearby-head"><h3><button class="place-button" type="button" aria-label="${esc(place.place_name)} 지도에서 보기"><span class="result-number">${index + 1}</span>${esc(place.place_name)}</button></h3>${ratingText(place)}</div><div class="nearby-meta"><span>${esc(place.category_name.split(' > ').at(-1) || '음식점')} · ${place.distance ? `${place.distance}m` : '거리 확인'}</span><a class="detail-btn" target="_blank" rel="noopener" href="${detailUrl(place)}" aria-label="${esc(place.place_name)} 카카오맵 상세 보기">상세 보기 ›</a></div></article>`).join(''); updateKakaoMarkers(visible); }
 function markerImage(number) { const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="43" viewBox="0 0 34 43"><path fill="#ff6d4d" stroke="white" stroke-width="3" d="M17 1.5C8.6 1.5 2 8 2 16.2 2 27.5 17 40.8 17 40.8S32 27.5 32 16.2C32 8 25.4 1.5 17 1.5z"/><text x="17" y="21" text-anchor="middle" fill="white" font-family="Arial,sans-serif" font-size="14" font-weight="700">${number}</text></svg>`; return new kakao.maps.MarkerImage(`data:image/svg+xml;base64,${btoa(svg)}`,new kakao.maps.Size(34,43),{ offset:new kakao.maps.Point(17,43) }); }
-function openPlaceInfo(entry) { if (activeInfoWindow && activeInfoWindow !== entry.info) activeInfoWindow.close(); entry.info.open(map,entry.marker); activeInfoWindow = entry.info; }
-function updateKakaoMarkers(places) { clearRestaurantMarkers(); restaurantMarkers = places.map((place,index) => { const marker = new kakao.maps.Marker({ map, position:new kakao.maps.LatLng(place.y,place.x), title:`${index + 1}. ${place.place_name}`, image:markerImage(index + 1) }); const info = new kakao.maps.InfoWindow({ content:`<div style="padding:9px 11px;font-size:13px;white-space:nowrap"><strong>${index + 1}. ${place.place_name}</strong><br><span>${currentMenu.menu}${place.distance ? ` · ${place.distance}m` : ''}${place.rating ? ` · ★ ${place.rating.toFixed(1)}` : ''}</span><br><a href="${detailUrl(place)}" target="_blank" rel="noopener" style="color:#e9573b;font-size:12px;font-weight:700">상세보기 ›</a></div>` }); const entry = { marker,info }; kakao.maps.event.addListener(marker,'click',() => openPlaceInfo(entry)); return entry; }); }
+function openPlaceInfo(entry) {
+  activeInfoWindow?.close();
+  entry.info.open(map, entry.marker);
+  activeInfoWindow = entry.info;
+  document.querySelectorAll('[data-place-index]').forEach((row, index) => {
+    row.classList.toggle('active', restaurantMarkers[index] === entry);
+  });
+}
+function updateKakaoMarkers(places) { clearRestaurantMarkers(); restaurantMarkers = places.map((place,index) => { const marker = new kakao.maps.Marker({ map, position:new kakao.maps.LatLng(place.y,place.x), title:`${index + 1}. ${place.place_name}`, image:markerImage(index + 1) }); const info = new kakao.maps.InfoWindow({ content:`<div style="padding:9px 11px;font-size:13px;white-space:nowrap"><strong>${index + 1}. ${esc(place.place_name)}</strong><br><span>${currentMenu.menu}${place.distance ? ` · ${place.distance}m` : ''}${place.rating ? ` · ★ ${place.rating.toFixed(1)}` : ''}</span><br><a href="${detailUrl(place)}" target="_blank" rel="noopener" style="color:#e9573b;font-size:12px;font-weight:700">상세보기 ›</a></div>` }); const entry = { marker,info }; kakao.maps.event.addListener(marker,'click',() => openPlaceInfo(entry)); return entry; });
+  if (places.length) {
+    const bounds = new kakao.maps.LatLngBounds();
+    bounds.extend(currentMarker.getPosition());
+    restaurantMarkers.forEach(entry => bounds.extend(entry.marker.getPosition()));
+    map.setBounds(bounds);
+  }
+}
 /* ===== 장소 검색: 세션 캐시 · 호출 합치기 · 재시도 축소 ===== */
 const PLACE_CACHE_KEY = 'eatPlaceCache'; const PLACE_CACHE_TTL = 30 * 60 * 1000; const PLACE_CACHE_MAX = 40; let searchTimer = null;
 const placeCacheKey = menu => `${currentCoords.lat.toFixed(4)},${currentCoords.lng.toFixed(4)}|${menu}`;
@@ -210,12 +249,20 @@ const slimPlace = place => ({ id:place.id, place_name:place.place_name, category
 function readPlaceCache(key) { try { const hit = JSON.parse(sessionStorage.getItem(PLACE_CACHE_KEY) || '{}')[key]; return hit && Date.now() - hit.t < PLACE_CACHE_TTL ? hit.d : null; } catch { return null; } }
 function writePlaceCache(key, data) { try { const all = JSON.parse(sessionStorage.getItem(PLACE_CACHE_KEY) || '{}'); all[key] = { t:Date.now(), d:data }; Object.keys(all).sort((a,b) => all[b].t - all[a].t).slice(PLACE_CACHE_MAX).forEach(k => delete all[k]); sessionStorage.setItem(PLACE_CACHE_KEY, JSON.stringify(all)); } catch {} }
 const PLACE_ALIASES = { '소고기 구이':['소고기구이','한우','소고기'], '치킨·떡볶이':['치킨','떡볶이'], '아메리카노':['카페'], '순살치킨':['치킨'], '후라이드치킨':['치킨'], '돼지국밥':['국밥'], '일본 카레':['카레'], '모둠회':['횟집','회'], '회덮밥':['횟집','회덮밥 전문'], '물회':['횟집'], '연어':['연어 전문점','횟집'], '조개구이':['조개'], '아구찜':['아귀찜'], '낙지볶음':['낙지'], '인도 커리':['인도 음식','커리'], '카페라떼':['카페'], '소금빵':['베이커리'], '아이스크림':['아이스크림 전문점'], '브런치':['브런치 카페'], '감바스':['스페인 음식','와인바'], '폭립':['바비큐'], '쌀국수':['베트남 쌀국수','베트남 음식'], '반미':['베트남 음식'], '분짜':['베트남 음식'], '팟타이':['태국 음식'], '똠얌꿍':['태국 음식'], '나시고렝':['인도네시아 음식'], '오코노미야키':['일본식 철판요리'], '골뱅이무침':['골뱅이'], '어묵탕':['오뎅','어묵'], '라볶이':['분식'], '쫄면':['분식'], '라면':['분식'], '튀김':['분식'], '두부김치':['술집'], '닭똥집':['닭똥집'] };
-function searchPlaces(force = false) { clearTimeout(searchTimer); searchTimer = setTimeout(() => runSearch(force === true), 150); }
+function searchPlaces(force = false) {
+  clearTimeout(searchTimer);
+  ++searchRequestId;
+  featuredPlace = null;
+  clearRestaurantMarkers();
+  $('#nearbyList').textContent = '주변 매장을 찾고 있어요…';
+  $('#nearbyLocationLabel').textContent = locationText() + ' · ' + currentMenu.menu;
+  searchTimer = setTimeout(() => runSearch(force === true), 150);
+}
 function runSearch(force) {
-  if (!map || !kakaoPlaces) return renderFallbackNearby();
+  if (!map || !kakaoPlaces) return renderFallbackNearby('지도를 연결할 수 없어 카카오맵 검색 링크를 준비했어요.');
   const menu = currentMenu.menu; const requestId = ++searchRequestId; const key = placeCacheKey(menu);
   const terms = [...new Set([menu, ...(PLACE_ALIASES[menu] || [])])].filter(Boolean).slice(0, 2);
-  const finish = places => { if (places.length) { renderNearby(places); enrichRatings(places, requestId); setStatus(`“${locationText()} ${menu}” 실제 매장 ${places.length}곳을 지도에 표시했어요.`); } else { renderFallbackNearby(); setStatus(`“${menu}” 실제 매장을 찾지 못해 카카오 검색 링크를 보여드려요.`); } };
+  const finish = places => { if (places.length) { renderNearby(places); enrichRatings(places, requestId); setStatus(`“${locationText()} ${menu}” 주변 매장을 찾았어요.`); } else { renderFallbackNearby(); setStatus(`“${menu}” 실제 매장을 찾지 못해 카카오 검색 링크를 보여드려요.`); } };
   if (!force) { const cached = readPlaceCache(key); if (cached) return finish(cached); }
   const options = { location:new kakao.maps.LatLng(currentCoords.lat, currentCoords.lng), radius:5000, size:15, sort:kakao.maps.services.SortBy.DISTANCE };
   let lastStatus = null;
@@ -229,9 +276,49 @@ function runSearch(force) {
   };
   attempt(0);
 }
-function setCenter(lat,lng,label) { currentCoords = { lat,lng }; if (!map) return; const position = new kakao.maps.LatLng(lat,lng); map.setCenter(position); currentMarker.setPosition(position); if (label) { $('#locationInput').value = label; renderAreaChips(); setStatus(`${label} 기준으로 주변 맛집을 찾고 있어요.`); renderRestaurant(currentMenu); } searchPlaces(); }
-function resolveAddress(fromUser = false) { const query = locationText(); if (!kakaoGeocoder || !query) return; setStatus('입력한 장소를 찾고 있어요…'); const done = (lat,lng,message) => { setCenter(lat,lng,query); if (fromUser) rememberLocation(lat,lng,query); toast(message); }; kakaoGeocoder.addressSearch(query,(result,status) => { if (status === kakao.maps.services.Status.OK) return done(Number(result[0].y),Number(result[0].x),'입력한 주소 주변으로 지도를 이동했어요.'); kakaoPlaces.keywordSearch(query,(places,keywordStatus) => { if (keywordStatus === kakao.maps.services.Status.OK) done(Number(places[0].y),Number(places[0].x),'입력한 장소 주변으로 지도를 이동했어요.'); else { setStatus('장소를 찾지 못했어요. 정확한 주소나 장소명을 입력해주세요.'); toast('장소를 찾지 못했어요.'); } }); }); }
-function setAddressFromCoordinates(lat,lng,{ remember = false } = {}) { if (!kakaoGeocoder || !map) return; const apply = label => { $('#locationInput').value = label; setStatus(`선택한 위치: ${label}`); if (remember) rememberLocation(lat,lng,label); else renderAreaChips(); renderRestaurant(currentMenu); searchPlaces(); }; kakaoGeocoder.coord2Address(lng,lat,(result,status) => { const address = status === kakao.maps.services.Status.OK && result?.[0] ? result[0].road_address?.address_name || result[0].address?.address_name : ''; if (address) return apply(address); kakaoGeocoder.coord2RegionCode(lng,lat,(regions,regionStatus) => { const region = regionStatus === kakao.maps.services.Status.OK && regions?.[0] ? [regions[0].region_1depth_name,regions[0].region_2depth_name,regions[0].region_3depth_name].filter(Boolean).join(' ') : ''; if (region) apply(region); else setStatus('선택한 위치의 주소를 찾지 못했어요.'); }); }); }
+function setCenter(lat, lng, label) {
+  ++locationVersion;
+  currentCoords = {lat, lng};
+  activeLocation = label || '지도에서 선택한 위치';
+  $('#locationInput').value = activeLocation;
+  if (map) {
+    const position = new kakao.maps.LatLng(lat, lng);
+    map.setCenter(position);
+    currentMarker.setPosition(position);
+  }
+  renderAreaChips();
+  renderRestaurant(currentMenu);
+  searchPlaces();
+}
+function resolveAddress(fromUser = false) {
+  const query = $('#locationInput').value.trim();
+  const version = ++locationVersion;
+  if (!query) { setStatus('검색할 동네나 역 이름을 입력해주세요.'); return; }
+  if (!kakaoGeocoder) {
+    activeLocation = query;
+    renderRestaurant(currentMenu);
+    renderFallbackNearby('지도를 연결할 수 없어 카카오맵 검색 링크를 준비했어요.');
+    setStatus(query + ' 기준으로 카카오맵에서 검색할 수 있어요.');
+    return;
+  }
+  setStatus('입력한 장소를 찾고 있어요…');
+  const apply = place => {
+    const lat = Number(place.y), lng = Number(place.x);
+    setCenter(lat, lng, query);
+    if (fromUser) rememberLocation(lat, lng, query);
+    setStatus(query + ' 주변으로 검색 위치를 바꿨어요.');
+  };
+  kakaoGeocoder.addressSearch(query, (addresses, status) => {
+    if (version !== locationVersion) return;
+    if (status === kakao.maps.services.Status.OK && addresses[0]) return apply(addresses[0]);
+    kakaoPlaces.keywordSearch(query, (places, placeStatus) => {
+      if (version !== locationVersion) return;
+      if (placeStatus === kakao.maps.services.Status.OK && places[0]) return apply(places[0]);
+      setStatus('장소를 찾지 못했어요. 현재 검색 기준은 ' + activeLocation + '입니다.');
+    });
+  });
+}
+function setAddressFromCoordinates(lat,lng,{ remember = false } = {}) { if (!kakaoGeocoder || !map) return; const version = locationVersion; const apply = label => { if (version !== locationVersion) return; activeLocation = label; $('#locationInput').value = label; setStatus(`선택한 위치: ${label}`); if (remember) rememberLocation(lat,lng,label); else renderAreaChips(); renderRestaurant(currentMenu); searchPlaces(); }; kakaoGeocoder.coord2Address(lng,lat,(result,status) => { const address = status === kakao.maps.services.Status.OK && result?.[0] ? result[0].road_address?.address_name || result[0].address?.address_name : ''; if (address) return apply(address); kakaoGeocoder.coord2RegionCode(lng,lat,(regions,regionStatus) => { const region = regionStatus === kakao.maps.services.Status.OK && regions?.[0] ? [regions[0].region_1depth_name,regions[0].region_2depth_name,regions[0].region_3depth_name].filter(Boolean).join(' ') : ''; if (region) apply(region); else if (version === locationVersion) setStatus('선택한 위치의 주소를 찾지 못했어요.'); }); }); }
 
 function recommendationLink() {
   if (featuredPlace?.place_url) return { url:featuredPlace.place_url.replace(/^http:\/\//, 'https://'), name:featuredPlace.place_name };
@@ -240,14 +327,14 @@ function recommendationLink() {
 async function copyText(text) { try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; } const input = document.createElement('textarea'); input.value = text; input.style.position = 'fixed'; input.style.opacity = '0'; document.body.append(input); input.select(); const ok = document.execCommand('copy'); input.remove(); return Boolean(ok); } catch { return false; } }
 async function shareRecommendation() { const { url, name } = recommendationLink(); if (await copyText(url)) toast(name ? `“${name}” 링크를 복사했어요.` : '근처 매장을 아직 못 찾아 카카오맵 검색 링크를 복사했어요.'); else window.prompt('링크를 복사해서 공유하세요', url); }
 
-function applySharedState() { const params = new URLSearchParams(location.search); const sharedLocation = params.get('location'); const sharedMenu = params.get('menu'); if (sharedLocation) $('#locationInput').value = sharedLocation; if (sharedMenu) { const item = menuPool.find(menu => menu.menu === sharedMenu); if (item) { selected = item.category; pickedMenu = item; currentMenu = item; } } }
-function initKakaoMap() { if (!window.kakao || !kakao.maps) { $('#map').innerHTML = '<div class="map-loading">카카오 지도 SDK를 불러오지 못했어요.<br>카카오 개발자 콘솔의 Web 도메인을 확인해주세요.</div>'; renderFallbackNearby(); setStatus('지도를 불러오지 못해 기본 지역을 사용해요.'); return; } kakao.maps.load(() => { map = new kakao.maps.Map($('#map'),{ center:new kakao.maps.LatLng(currentCoords.lat,currentCoords.lng),level:4 }); kakaoPlaces = new kakao.maps.services.Places(); kakaoGeocoder = new kakao.maps.services.Geocoder(); currentMarker = new kakao.maps.Marker({ map,position:map.getCenter(),title:'선택한 위치',draggable:true }); kakao.maps.event.addListener(map,'click',event => { if (activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; return; } setLocationManually(event.latLng.getLat(),event.latLng.getLng()); }); kakao.maps.event.addListener(currentMarker,'dragend',() => { const position = currentMarker.getPosition(); setLocationManually(position.getLat(),position.getLng()); }); searchPlaces(); if (new URLSearchParams(location.search).get('location')) resolveAddress(false); }); }
+function applySharedState() { const params = new URLSearchParams(location.search); const sharedLocation = params.get('location'); const sharedMenu = params.get('menu'); if (sharedLocation) activeLocation = $('#locationInput').value = sharedLocation; if (sharedMenu) { const item = menuPool.find(menu => menu.menu === sharedMenu); if (item) { selected = item.category; pickedMenu = item; currentMenu = item; } } }
+function initKakaoMap() { if (!window.kakao || !kakao.maps) { $('#map').innerHTML = '<div class="map-loading">지도를 불러올 수 없어요.<br>아래 검색 링크로 매장을 확인해주세요.</div>'; renderFallbackNearby('지도 연결을 확인해주세요.'); setStatus('동네를 입력하면 카카오맵 검색 링크를 이용할 수 있어요.'); return; } kakao.maps.load(() => { map = new kakao.maps.Map($('#map'),{ center:new kakao.maps.LatLng(currentCoords.lat,currentCoords.lng),level:4 }); kakaoPlaces = new kakao.maps.services.Places(); kakaoGeocoder = new kakao.maps.services.Geocoder(); currentMarker = new kakao.maps.Marker({ map,position:map.getCenter(),title:'선택한 위치',draggable:true }); kakao.maps.event.addListener(map,'click',event => { if (activeInfoWindow) { activeInfoWindow.close(); activeInfoWindow = null; $('#nearbyList .active')?.classList.remove('active'); return; } setLocationManually(event.latLng.getLat(),event.latLng.getLng()); }); kakao.maps.event.addListener(currentMarker,'dragend',() => { const position = currentMarker.getPosition(); setLocationManually(position.getLat(),position.getLng()); }); searchPlaces(); if (new URLSearchParams(location.search).get('location')) resolveAddress(false); }); }
 function toast(message) { const element = $('#toast'); element.textContent = message; element.classList.add('show'); setTimeout(() => element.classList.remove('show'),1800); }
 
 applySharedState(); restoreSavedLocation(); renderAreaChips(); renderCategories(); renderMenuChips(); renderRestaurant(currentMenu); $('#historyCount').textContent = history.length; initKakaoMap();
 $('#categoryGrid').addEventListener('click',event => { const button = event.target.closest('[data-category]'); if (!button) return; selected = button.dataset.category; pickedMenu = null; renderCategories(); renderMenuChips(); });
-$('#menuChips').addEventListener('click',event => { const button = event.target.closest('[data-menu]'); if (!button) return; if (pickedMenu?.menu === button.dataset.menu) { pickedMenu = null; renderMenuChips(); return; } const item = menuPool.find(menu => menu.menu === button.dataset.menu); if (item) selectMenu(item); });
-$('#drawButton').addEventListener('click',() => draw(true)); $('#refreshButton').addEventListener('click',() => { pickedMenu = null; renderMenuChips(); draw(true); }); $('#refreshNearby').addEventListener('click',() => searchPlaces(true)); $('#searchLocation').addEventListener('click',() => resolveAddress(true)); $('#locationInput').addEventListener('keydown',event => { if (event.key === 'Enter') { event.preventDefault(); resolveAddress(true); } }); $('#shareButton').addEventListener('click',shareRecommendation); $('#historyButton').addEventListener('click',() => { renderHistory(); $('#historyModal').classList.add('open'); }); $('#infoButton').addEventListener('click',() => toast('지역을 고르거나, 주소를 검색하거나, 지도를 클릭해 위치를 바꿔보세요.'));
+$('#menuChips').addEventListener('click',event => { const button = event.target.closest('[data-menu]'); if (!button) return; if (pickedMenu?.menu === button.dataset.menu) { pickedMenu = null; renderMenuChips(); return; } const item = menuPool.find(menu => menu.menu === button.dataset.menu); if (item) { pickedMenu = item; renderMenuChips(); } });
+$('#drawButton').addEventListener('click',() => draw(true)); $('#refreshButton').addEventListener('click',() => { pickedMenu = null; renderMenuChips(); draw(true); }); $('#refreshNearby').addEventListener('click',() => searchPlaces(true)); $('#searchLocation').addEventListener('click',() => resolveAddress(true)); $('#locationInput').addEventListener('keydown',event => { if (event.key === 'Enter') { event.preventDefault(); resolveAddress(true); } }); $('#shareButton').addEventListener('click',shareRecommendation); $('#historyButton').addEventListener('click',() => { renderHistory(); $('#historyModal').showModal(); });
 $('#areaChips').addEventListener('click',event => { const button = event.target.closest('[data-i],[data-more]'); if (!button) return; if (button.dataset.more) { areaExpanded = !areaExpanded; renderAreaChips(); return; } const area = areaList[Number(button.dataset.i)]; if (area) pickArea(area); });
 $('#nearbyList').addEventListener('click',event => { if (event.target.closest('a')) return; const item = event.target.closest('[data-place-index]'); if (!item) return; const entry = restaurantMarkers[Number(item.dataset.placeIndex)]; if (!entry || !map) return; document.querySelectorAll('.nearby-item.active').forEach(element => element.classList.remove('active')); item.classList.add('active'); map.panTo(entry.marker.getPosition()); openPlaceInfo(entry); $('#map').scrollIntoView({ behavior:'smooth', block:'nearest' }); });
-$('#closeHistory').addEventListener('click',() => $('#historyModal').classList.remove('open')); $('#historyModal').addEventListener('click',event => { if (event.target.id === 'historyModal') event.currentTarget.classList.remove('open'); });
+$('#closeHistory').addEventListener('click',() => $('#historyModal').close()); $('#historyModal').addEventListener('click',event => { if (event.target.id === 'historyModal') event.currentTarget.close(); });

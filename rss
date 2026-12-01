@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>오늘 뭐 먹을까?</title>
+    <link>https://muk.dayrvia.com/</link>
+    <description>메뉴를 뽑고 선택한 동네에서 근처 매장을 찾아보세요.</description>
+    <language>ko</language>
+    <item>
+      <title>오늘 뭐 먹을까? 메뉴 추천</title>
+      <link>https://muk.dayrvia.com/</link>
+      <guid isPermaLink="true">https://muk.dayrvia.com/</guid>
+      <description>카테고리별 메뉴 추천과 카카오맵 주변 매장 검색을 이용해보세요.</description>
+    </item>
+  </channel>
+</rss>
