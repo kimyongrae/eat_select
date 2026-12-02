@@ -112,6 +112,15 @@ h2 { font-size: clamp(22px,3vw,29px); letter-spacing: -.05em; }
 .result-number { display: inline-grid; place-items: center; margin-right: 8px; width: 28px; height: 28px; border-radius: 50%; background: #a33e28; color: white; font-size: 14px; }
 .nearby-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 footer { margin: 36px 0; color: var(--muted); font-size: 14px; }
+footer a { display: inline-block; margin-left: 12px; padding: 8px 0; font-weight: 700; text-underline-offset: 4px; }
+.policy-page { max-width: 760px; }
+.policy-content { margin: 36px 0; padding: clamp(20px,4vw,36px); background: white; border: 1px solid var(--line); border-radius: 20px; }
+.policy-content h1 { font-size: clamp(28px,5vw,38px); line-height: 1.2; }
+.policy-content section { margin-top: 28px; }
+.policy-content h2 { margin-bottom: 8px; font-size: 19px; }
+.policy-content p, .policy-content li { line-height: 1.75; }
+.policy-content ul { padding-left: 22px; }
+.policy-updated { margin-top: 12px; color: var(--muted); font-size: 14px; }
 .history-modal { width: min(440px,calc(100% - 32px)); max-height: 80dvh; border: 1px solid var(--line); padding: 22px; border-radius: 16px; color: inherit; }
 .history-modal::backdrop { background: #32233178; }
 .history-row,.history-empty { padding: 12px 0; border-bottom: 1px solid var(--line); }
