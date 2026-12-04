@@ -26,5 +26,4 @@ with socketserver.ThreadingTCPServer(("0.0.0.0", PORT), Handler) as httpd:
     ip = lan_ip()
     print(f"PC     : http://localhost:{PORT}")
     print(f"모바일 : http://{ip}:{PORT}   (같은 Wi-Fi)")
-    print(f"카카오 개발자 콘솔 > JavaScript SDK 도메인에 http://{ip}:{PORT} 를 등록하세요")
     httpd.serve_forever()

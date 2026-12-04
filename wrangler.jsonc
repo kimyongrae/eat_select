@@ -1,0 +1,14 @@
+{
+  "name": "curly-dew-f998",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "foodlotto.dayrvia.com", "custom_domain": true },
+    { "pattern": "muk.dayrvia.com", "custom_domain": true }
+  ],
+  "build": { "command": "node build.cjs" },
+  "assets": {
+    "directory": "./dist",
+    "run_worker_first": false
+  }
+}

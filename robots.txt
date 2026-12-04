@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://muk.dayrvia.com/sitemap.xml
+Sitemap: https://foodlotto.dayrvia.com/sitemap.xml

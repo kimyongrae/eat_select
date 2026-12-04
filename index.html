@@ -1,74 +1,82 @@
 <!doctype html>
 <html lang="ko">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="naver-site-verification" content="c2b44e621970aa4fb972b9d9a109d52487b9ea98" />
-    <meta name="msvalidate.01" content="1B679955FB88C4882191A16103CA7FAA" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#fff9f0" />
-    <title>오늘 뭐 먹을까? | 점심·저녁 메뉴 추천과 근처 맛집 찾기</title>
-    <meta name="description" content="점심이나 저녁 메뉴를 뽑고, 선택한 동네나 지하철역 주변에서 그 메뉴를 먹을 수 있는 식당을 지도로 찾아보세요." />
-    <link rel="canonical" href="https://muk.dayrvia.com/" />
-    <link rel="alternate" type="application/rss+xml" title="오늘 뭐 먹을까? RSS" href="https://muk.dayrvia.com/rss" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://muk.dayrvia.com/" />
-    <meta property="og:title" content="오늘 뭐 먹을까? | 점심·저녁 메뉴 추천과 근처 맛집 찾기" />
-    <meta property="og:description" content="점심이나 저녁 메뉴를 뽑고, 선택한 동네나 지하철역 주변에서 그 메뉴를 먹을 수 있는 식당을 지도로 찾아보세요." />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23ff6d4d'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34'%3E🍚%3C/text%3E%3C/svg%3E" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <main class="page-shell">
-      <nav class="topbar">
-        <a class="brand" href="#top"><span class="brand-mark">밥</span><span>오늘 뭐 먹을까?</span></a>
-        <button class="ghost-button" id="historyButton">추천 기록 <span id="historyCount">0</span></button>
-      </nav>
-
-      <section class="hero" id="top">
-        <span class="breakfast-plate" aria-hidden="true"></span>
-        <h1>오늘은 <em>뭐 먹지?</em></h1>
-        <p>메뉴를 뽑고, 선택한 동네에서 먹을 곳을 찾아보세요.</p>
-      </section>
-
-      <section class="control-card" aria-label="검색 조건">
-        <div class="section-label">어디에서 먹을까요?</div>
-        <div class="location-row">
-          <div class="location-input"><span>⌖</span><input id="locationInput" value="강남역" placeholder="동네, 역, 주소를 입력하세요" aria-label="지역 또는 장소" /><button id="searchLocation" type="button">검색</button></div>
-        </div>
-        <details class="area-options"><summary>지역 목록에서 선택</summary><div class="area-chips" id="areaChips"></div></details>
-        <p class="location-status" id="locationStatus" role="status">지역을 고르거나 주소를 검색해보세요. 지도를 클릭해도 바뀌어요.</p>
-        <div class="section-label category-label">어떤 메뉴가 끌리나요?</div>
-        <div class="category-grid" id="categoryGrid"></div>
-        <details class="menu-picker"><summary>메뉴 직접 선택 <span id="menuChoice">선택 사항</span></summary><div class="menu-chips" id="menuChips"></div></details>
-        <button class="draw-button" id="drawButton"><span class="dice">✦</span><span>메뉴 뽑기</span><span class="arrow">→</span></button>
-      </section>
-
-      <section class="result-section" id="resultSection" aria-live="polite">
-        <div class="result-heading"><h2>오늘의 추천</h2><div class="result-actions"><button class="refresh-button" id="shareButton">링크 공유</button><button class="refresh-button" id="refreshButton">다시 뽑기</button></div></div>
-        <article class="restaurant-card" id="restaurantCard"></article>
-      </section>
-
-      <section class="explore-section" aria-label="근처 맛집">
-        <div class="section-heading"><h2>근처 매장</h2><button class="refresh-button" id="refreshNearby">새로고침</button></div>
-        <div class="map-card">
-          <div id="map" class="map" aria-label="주변 맛집 지도"><div class="map-loading">지도를 불러오는 중이에요...</div></div>
-          <div class="nearby-panel">
-            <div class="nearby-header"><span id="nearbyLocationLabel">강남역 기준</span><span class="nearby-count" id="nearbyCount">0곳</span></div>
-            <p class="map-hint">📍 지도를 클릭하거나 파란 마커를 끌면 그 위치로 바뀌어요.</p>
-            <div class="nearby-list" id="nearbyList"></div>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="naver-site-verification" content="c2b44e621970aa4fb972b9d9a109d52487b9ea98">
+  <meta name="msvalidate.01" content="1B679955FB88C4882191A16103CA7FAA">
+  <meta name="theme-color" content="#fbf8f1">
+  <title>푸드로또 · Food Lotto | 세계 메뉴 뽑기와 레시피</title>
+  <meta name="description" content="세계의 집밥 메뉴를 뽑고 간단한 레시피, 인분별 재료와 1인분 예상 재료비를 확인해 보세요.">
+  <meta property="og:title" content="푸드로또 · Food Lotto | 세계 메뉴 뽑기와 레시피">
+  <meta property="og:description" content="오늘 식탁에 올릴 세계의 한 접시를 뽑아 보세요.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://foodlotto.dayrvia.com/">
+  <link rel="canonical" href="https://foodlotto.dayrvia.com/">
+  <link rel="alternate" type="application/rss+xml" title="푸드로또 RSS" href="https://foodlotto.dayrvia.com/rss">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23af432a'/%3E%3Cg fill='white'%3E%3Ccircle cx='18' cy='18' r='5'/%3E%3Ccircle cx='46' cy='18' r='5'/%3E%3Ccircle cx='32' cy='32' r='5'/%3E%3Ccircle cx='18' cy='46' r='5'/%3E%3Ccircle cx='46' cy='46' r='5'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/locale.js" defer></script>
+  <script src="/labels.js" defer></script>
+  <script src="/recipes.js" defer></script>
+  <script src="/prices.js" defer></script>
+  <script src="/wheel.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="mast"><div class="wrap topbar">
+    <a class="brand" href="./"><i class="die" aria-hidden="true"></i><span data-brand>푸드로또</span></a>
+    <nav><button type="button" id="historyButton" data-i18n="historyNav">추천 기록</button>
+      <label class="lang"><span aria-hidden="true">◎</span><select id="language" aria-label="언어 / Language"></select></label>
+    </nav>
+  </div></header>
+  <main class="wrap">
+    <h1 class="sr-only" data-i18n="homeTitle">오늘 뭐 먹지? 메뉴 추천 룰렛</h1>
+    <noscript><p>메뉴를 뽑으려면 자바스크립트를 켜 주세요. Enable JavaScript to draw a dish.</p></noscript>
+    <article id="pick" class="feature" aria-labelledby="dishName">
+      <div class="feature-media">
+        <div class="photo" id="dishStage">
+          <img id="heroImage" src="/images/pomodoro.jpg" alt="" width="360" height="360"><span class="country-label" id="countryLabel"></span>
+          <div id="roulette" class="roulette" hidden aria-hidden="true">
+            <div class="wheel-face"><canvas id="wheelCanvas" width="640" height="640"></canvas></div>
+            <p class="wheel-dish" id="wheelDish"></p>
           </div>
         </div>
-        <p class="guide-note">별점과 후기는 매장의 상세 보기에서 확인하세요.</p>
-      </section>
-
-      <footer>오늘 뭐 먹을까? <span>·</span> 당신의 다음 한 끼를 응원해요 <a href="/privacy.html">개인정보처리방침</a></footer>
-    </main>
-    <dialog class="history-modal" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
-      <div class="history-dialog"><header><h2 id="historyTitle">추천 받은 기록</h2><button class="history-close" id="closeHistory" aria-label="닫기">×</button></header><div class="history-list" id="historyList"></div></div>
-    </dialog>
-    <div class="toast" id="toast" role="status"></div>
-    <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=KAKAO_KEY_REMOVED&autoload=false&libraries=services"></script>
-    <script src="app.js"></script>
-  </body>
+        <button type="button" class="primary draw" id="drawButton" aria-controls="dishStage"><i class="wheel-icon" aria-hidden="true"></i><span id="drawLabel" data-i18n="draw">메뉴 뽑기</span></button>
+      </div>
+      <div class="feature-copy">
+        <div class="eyebrow"><span class="spark" aria-hidden="true">✳</span><span data-i18n="today">오늘의 한 접시</span></div>
+        <h2 id="dishName" tabindex="-1">토마토 스파게티</h2><p class="description" id="dishIntro"></p>
+        <dl class="metrics"><div><dt data-i18n="time">조리 시간</dt><dd id="time"></dd></div><div><dt data-i18n="yield">기본 분량</dt><dd id="yield"></dd></div><div><dt data-i18n="price">1인 예상 재료비</dt><dd id="price"></dd></div></dl>
+        <div class="price-settings" id="priceSettings">
+          <label><span data-i18n="market">장보는 국가</span><select id="market"></select></label>
+          <label><span data-i18n="currency">표시 통화</span><select id="currency"></select></label>
+        </div>
+        <p class="company"><span aria-hidden="true">♧</span><span data-i18n="company">함께라면</span><strong id="company"></strong></p>
+        <div class="actions"><a class="dark" href="#recipe"><span data-i18n="recipeLink">레시피 보기</span> <span aria-hidden="true">↓</span></a><button id="shareButton" class="share"><span data-i18n="share">링크 공유</span> <span aria-hidden="true">↗</span></button></div>
+        <a id="recipePage" class="recipe-page-link" href="/ko/recipes/pomodoro/" data-i18n="recipePage">이 레시피의 자세한 페이지</a>
+      </div>
+    </article>
+    <section class="shelf" aria-labelledby="relatedTitle">
+      <div class="section-head"><h2 id="relatedTitle" data-i18n="related">이 메뉴는 어떠세요?</h2><button id="browseButton" class="text-button"><span data-i18n="browse">전체 메뉴판</span> <span aria-hidden="true">↗</span></button></div>
+      <div id="relatedList" class="related-grid"></div>
+    </section>
+    <section id="recipe" class="recipe" tabindex="-1" aria-labelledby="recipeTitle">
+      <div class="section-head recipe-head"><div><span class="eyebrow" id="recipeDish"></span><h2 id="recipeTitle" data-i18n="recipe">집에서 만들어 보기</h2></div>
+      </div>
+      <div class="instructions"><section class="pantry"><div class="pantry-head"><h3 data-i18n="ingredients">재료</h3>
+        <select id="portions" aria-label="인분"></select></div>
+        <ul id="ingredients"></ul>
+        <div class="total"><span data-i18n="budget">총 예상 재료비</span><strong id="budget"></strong></div>
+        <a class="market-link" id="budgetMarket" href="#market"></a>
+        <details><summary data-i18n="basis">가격 산정 기준</summary><p data-i18n="priceNote"></p><a href="https://www.fao.org/faostat/en/#data/CAHD" target="_blank" rel="noopener noreferrer" data-i18n="foodSource">FAO 식비 자료 ↗</a> · <a href="https://eur-lex.europa.eu/eli/C/2025/99/oj/eng" target="_blank" rel="noopener noreferrer" data-i18n="rateSource">참고 환율 출처 ↗</a></details>
+      </section><section class="method"><h3 data-i18n="method">만드는 순서</h3><ol id="steps"></ol></section></div>
+      <div class="repeat-control"><button type="button" class="repeat" id="drawAgain" aria-controls="dishStage"><i class="wheel-icon" aria-hidden="true"></i><span id="repeatLabel" data-i18n="again">다시 뽑기</span></button></div>
+    </section>
+  </main>
+  <footer class="wrap"><a id="privacyLink" href="/privacy.html" data-i18n="privacy">개인정보처리방침</a></footer>
+  <dialog id="library" aria-labelledby="dialogTitle"><div class="dialog-head"><h2 id="dialogTitle"></h2><button id="closeDialog" aria-label="닫기">×</button></div><div id="dialogList"></div></dialog>
+  <div class="sr-only" id="announcement" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
 </html>
